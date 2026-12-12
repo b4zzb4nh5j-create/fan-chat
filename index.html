@@ -242,27 +242,13 @@
       <button onclick="startMatch()">매칭 시작</button>
  </div>
      <div id="chatScreen" class="screen hidden">
-      <div id="chatScreen" class="screen hidden">
-    <div class="chat-status" id="chatStatus">상대를 찾는 중...</div>
+           <div class="chat-status" id="chatStatus">상대를 찾는 중...</div>
     <div class="messages" id="messages"></div>
     <div class="chat-input">
       <input type="text" id="msgInput" placeholder="메시지를 입력하세요">
       <button onclick="sendMsg()">전송</button>
     </div>
   </div>
-    <div class="messages" id="messages"></div>
-    <div class="chat-input">
-      <input type="text" id="msgInput" placeholder="메시지를 입력하세요">
-      <button onclick="sendMsg()">전송</button>
-    </div>
-  </div>
-  <script src="/socket.io/socket.io.js"></script>
-<script>
-  const socket = io();
-  let selectedMode = 'random';
-  let isMatched = false;
-
-  function checkQuiz() {
   const answer = document.getElementById('quizAnswer').value.trim().toLowerCase();
   if (!answer) {
     document.getElementById('quizError').textContent = '정답을 입력해주세요.';
