@@ -296,17 +296,33 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  function leaveChat() {
-  isMatched = false;
-  socket.emit('leaveChat');
-  document.getElementById('chatScreen').classList.add('hidden');
-}
-    document.getElementById('setupScreen').classList.remove('hidden');
+  socket.on('matched', ({ matchInfo }) => {
+  isMatched = true;
+
+  const input = document.getElementById('msgInput');
+  if (input) {
+    input.disabled = false;
+    input.value = '';
+    input.placeholder = '메시지를 입력하세요...';
   }
 
-  function nextMatch() {
-    isMatched = false;
-    document.getElementById('messages').innerHTML = '';
+  const chatScreen = document.getElementById('chatScreen');
+  if (chatScreen) chatScreen.classList.remove('hidden');
+
+  const matchScreen = document.getElementById('matchScreen');
+  if (matchScreen) matchScreen.classList.add('hidden');
+});
+
+socket.on('partnerLeft', (message) => {
+  isMatched = false;
+  addMessage('system', message || '상대방이 떠났습니다.');
+
+  const input = document.getElementById('msgInput');
+  if (input) {
+    input.disabled = true;
+    input.placeholder = '상대방이 채팅방을 떠났습니다.';
+  }
+});
     document.getElementById('chatStatus').textContent = '다른 상대를 찾는 중...';
     const memberSelect = document.getElementById('memberSelect');
     const albumSelect = document.getElementById('albumSelect');
@@ -328,23 +344,32 @@
     addMessage('system', text);
   });
 
-  socket.on('matched', ({ matchInfo }) => {
+ socket.on('matched', ({ matchInfo }) => {
   isMatched = true;
+
   const input = document.getElementById('msgInput');
   if (input) {
     input.disabled = false;
+    input.value = '';
     input.placeholder = '메시지를 입력하세요...';
   }
+
+  // 기존에 쓰던 화면 전환 ID가 있다면 아래처럼 맞춰줘 (예: chatScreen / matchScreen)
+  const chatScreen = document.getElementById('chatScreen');
+  if (chatScreen) chatScreen.classList.remove('hidden');
+
+  const matchScreen = document.getElementById('matchScreen');
+  if (matchScreen) matchScreen.classList.add('hidden');
 });
 
 socket.on('partnerLeft', (message) => {
   isMatched = false;
   addMessage('system', message || '상대방이 떠났습니다.');
+
   const input = document.getElementById('msgInput');
   if (input) {
     input.disabled = true;
     input.placeholder = '상대방이 채팅방을 떠났습니다.';
   }
 });
-  
 </script>
