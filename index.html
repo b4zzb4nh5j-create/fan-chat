@@ -297,6 +297,10 @@
   }
 
   function leaveChat() {
+    function leaveChat() {
+  isMatched = false;
+  socket.emit('leaveChat');
+}
     socket.emit('leaveChat');
     document.getElementById('chatScreen').classList.add('hidden');
     document.getElementById('setupScreen').classList.remove('hidden');
@@ -327,12 +331,26 @@
   });
 
   socket.on('matched', ({ matchInfo }) => {
-    isMatched = true;
-    document.getElementById('chatStatus').textContent = '매칭 완료! (' + matchInfo + ')';
-    addMessage('system', matchInfo + ' 매칭이 성사되었어요!');
-  });
     socket.on('partnerLeft', (message) => {
-    addMessage('system', message || '상대방이 떠났습니다.');
+  isMatched = false;
+  addMessage('system', message || '상대방이 떠났습니다.');
+  const input = document.getElementById('msgInput');
+  if (input) {
+    input.disabled = true;
+    input.placeholder = '상대방이 채팅방을 떠났습니다.';
+  }
+});
   });
+        socket.on('partnerLeft', (message) => {
+      isMatched = false;
+      addMessage('system', message || '상대방이 떠났습니다.');
+      const input = document.getElementById('messageInput');
+      const sendBtn = document.getElementById('sendBtn');
+      if (input) {
+        input.disabled = true;
+        input.placeholder = '상대방이 채팅방을 떠났습니다.';
+      }
+      if (sendBtn) sendBtn.disabled = true;
+    });
   
 </script>
