@@ -222,14 +222,13 @@
       </select>
       <div class="mode-card" onclick="selectMode('album', this)">앨범별 매칭</div>
       <button onclick="startMatch()">매칭 시작</button>
-    </div>
-
-    <div id="chatScreen" class="screen hidden">
+ </div>
+  <div id="chatScreen" class="screen hidden">
       <div class="chat-status" id="chatStatus">상대를 찾는 중...</div>
       <div class="messages" id="messages"></div>
       <div class="chat-input">
         <input type="text" id="msgInput" placeholder="메시지를 입력하세요">
-        <button onclick="sendMsg()">전송</button>
+        <button onclick="sendMsg()">전송</button><button onclick="sendMsg()">전송</button><button type="button" id="nextBtn" onclick="nextMatch()">NEXT</button>
       </div>
     </div>
   </div>
