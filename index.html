@@ -290,64 +290,45 @@
     document.querySelectorAll('.mode-card').forEach(card => card.classList.remove('active'));
     el.classList.add('active');
   }
-
-  function startMatch() {
-    document.getElementById('setupScreen').classList.add('hidden');
-    document.getElementById('chatScreen').classList.remove('hidden');
-    document.getElementById('chatStatus').textContent = '매칭 연결 중...';
-    isMatched = false;
-
-    const memberEl = document.getElementById('memberSelect');
-    const albumEl = document.getElementById('albumSelect');
-    const selectedMember = memberEl ? memberEl.value : '';
-    const selectedAlbum = albumEl ? albumEl.value : '';
-
-    socket.emit('findMatch', {
-      mode: selectedMode,
-      member: selectedMember,
-      album: selectedAlbum
-    });
-  }
-
-  function sendMsg() {
-    const input = document.getElementById('msgInput');
-    const text = input.value.trim();
-    if (!text || !isMatched) return;
-    socket.emit('sendMessage', text);
-    addMessage('me', text);
-    input.value = '';
-  }
-
-  function addMessage(type, text) {
-    const box = document.getElementById('messages');
-    const div = document.createElement('div');
-    div.className = `msg ${type}`;
-    div.innerText = text;
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
-  }
+const socket = io();
+let selectedMode = 'random';
+let isMatched = false;
+let currentMatchCondition = { mode: 'random', member: '', album: '' };
 let typingTimer;
-const msgInputEl = document.getElementById('msgInput');
 
-msgInputEl.addEventListener('input', () => {
-  if (!isMatched) return;
-  socket.emit('typing');
-  clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => {
-    socket.emit('stopTyping');
-  }, 1500);
-});
+function getCurrentCondition() {
+  const memberEl = document.getElementById('memberSelect');
+  const albumEl = document.getElementById('albumSelect');
+  const member = selectedMode === 'member' && memberEl ? memberEl.value : '';
+  const album = selectedMode === 'album' && albumEl ? albumEl.value : '';
+  return { mode: selectedMode || 'random', member, album };
+}
+
+function showChatScreen(statusText) {
+  document.getElementById('setupScreen').classList.add('hidden');
+  document.getElementById('chatScreen').classList.remove('hidden');
+  document.getElementById('chatStatus').textContent = statusText;
+}
+
+function appendSystemMessage(text) {
+  const messagesEl = document.getElementById('messages');
+  if (!messagesEl) return;
+  const div = document.createElement('div');
+  div.className = 'message system';
+  div.textContent = text;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
 
 function showTypingBubble() {
   const box = document.getElementById('messages');
-  if (document.getElementById('typingBubble')) return;
-
+  if (!box || document.getElementById('typingBubble')) return;
   const div = document.createElement('div');
   div.id = 'typingBubble';
   div.className = 'msg partner';
   div.style.opacity = '0.7';
   div.style.fontStyle = 'italic';
-  div.innerText = '상대방이 입력 중...';
+  div.textContent = '상대방이 입력 중...';
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
@@ -357,68 +338,124 @@ function hideTypingBubble() {
   if (bubble) bubble.remove();
 }
 
-socket.on('partnerTyping', () => {
-  showTypingBubble();
-});
-
-socket.on('partnerStopTyping', () => {
-  hideTypingBubble();
-});
-  function leaveChat() {
+function startMatch() {
   isMatched = false;
+  currentMatchCondition = getCurrentCondition();
+  const messagesEl = document.getElementById('messages');
+  if (messagesEl) messagesEl.innerHTML = '';
+  showChatScreen('매칭 연결 중...');
+  socket.emit('findMatch', currentMatchCondition);
+}
+
+function nextMatch() {
+  isMatched = false;
+  hideTypingBubble();
+  const messagesEl = document.getElementById('messages');
+  if (messagesEl) messagesEl.innerHTML = '';
+  document.getElementById('chatStatus').textContent = '다음 상대 찾는 중...';
+  socket.emit('nextMatch', currentMatchCondition);
+}
+
+function leaveChat() {
+  isMatched = false;
+  hideTypingBubble();
   socket.emit('leaveChat');
   document.getElementById('chatScreen').classList.add('hidden');
   document.getElementById('setupScreen').classList.remove('hidden');
 }
 
-function nextMatch() {
-  isMatched = false;
-  socket.emit('leaveChat');
-  document.getElementById('messages').innerHTML = '';
-  document.getElementById('chatStatus').textContent = '다른 상대를 찾는 중...';
-  const input = document.getElementById('msgInput');
-  input.disabled = false;
-  input.placeholder = '메시지를 입력하세요';
+function sendMsg() {
+  const inputEl = document.getElementById('msgInput');
+  if (!inputEl) return;
+  const text = inputEl.value.trim();
+  if (!text || !isMatched) return;
 
-  const memberEl = document.getElementById('memberSelect');
-  const albumEl = document.getElementById('albumSelect');
-  const selectedMember = memberEl ? memberEl.value : '';
-  const selectedAlbum = albumEl ? albumEl.value : '';
+  const messagesEl = document.getElementById('messages');
+  if (messagesEl) {
+    const div = document.createElement('div');
+    div.className = 'message me';
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
 
-  socket.emit('findMatch', {
-    mode: selectedMode,
-    member: selectedMember,
-    album: selectedAlbum
+  socket.emit('sendMessage', text);
+  socket.emit('stopTyping');
+  inputEl.value = '';
+}
+
+const msgInputEl = document.getElementById('msgInput');
+if (msgInputEl) {
+  msgInputEl.addEventListener('input', () => {
+    if (!isMatched) return;
+    socket.emit('typing');
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      socket.emit('stopTyping');
+    }, 1500);
+  });
+
+  msgInputEl.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendMsg();
   });
 }
 
-socket.on('receiveMessage', (text) => {
-  addMessage('partner', text);
-});
-
-socket.on('systemMessage', (text) => {
-  addMessage('system', text);
-});
-
-socket.on('matched', ({ matchInfo }) => {
-  isMatched = true;
-  document.getElementById('chatStatus').textContent = '상대와 연결되었습니다!';
-  const input = document.getElementById('msgInput');
-  input.disabled = false;
-  input.placeholder = '메시지를 입력하세요';
-});
-
-socket.on('partnerLeft', (message) => {
+socket.on('waiting', () => {
   isMatched = false;
-  addMessage('system', message || '상대방이 떠났습니다.');
-  const input = document.getElementById('msgInput');
-  input.disabled = true;
-  input.placeholder = '상대방이 채팅방을 떠났습니다.';
+  document.getElementById('chatStatus').textContent = '매칭 연결 중...';
 });
 
-document.getElementById('msgInput').addEventListener('keypress', (e) => {
-  if (e.key === 'Enter') sendMsg();
+socket.on('matched', ({ matchInfo } = {}) => {
+  isMatched = true;
+  hideTypingBubble();
+  showChatScreen('상대와 연결되었어요!');
+  appendSystemMessage('채팅이 시작되었습니다.');
+  if (matchInfo && matchInfo.roomId) {
+    currentMatchCondition = {
+      mode: matchInfo.mode || currentMatchCondition.mode,
+      member: matchInfo.member || currentMatchCondition.member,
+      album: matchInfo.album || currentMatchCondition.album
+    };
+  }
 });
+
+socket.on('receiveMessage', (msg) => {
+  hideTypingBubble();
+  const messagesEl = document.getElementById('messages');
+  if (!messagesEl) return;
+  const div = document.createElement('div');
+  div.className = 'message partner';
+  div.textContent = msg;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+});
+
+socket.on('partnerTyping', () => {
+  if (isMatched) showTypingBubble();
+});
+
+socket.on('partnerStopTyping', () => {
+  hideTypingBubble();
+});
+
+socket.on('partnerDisconnected', ({ message } = {}) => {
+  isMatched = false;
+  hideTypingBubble();
+  document.getElementById('chatStatus').textContent = message || '상대방이 대화를 종료했습니다.';
+  appendSystemMessage(message || '상대방이 대화를 종료했습니다. NEXT 또는 나가기를 눌러주세요.');
+});
+
+socket.on('systemWarning', (warningText) => {
+  appendSystemMessage(warningText);
+});
+
+socket.on('leftChat', () => {
+  isMatched = false;
+  hideTypingBubble();
+  document.getElementById('chatScreen').classList.add('hidden');
+  document.getElementById('setupScreen').classList.remove('hidden');
+});
+
 </script>
 </body>
 </html>
