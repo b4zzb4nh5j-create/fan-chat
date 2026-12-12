@@ -81,7 +81,7 @@ io.on('connection', (socket) => {
   function handleDisconnect(sock) {
     waitingUsers = waitingUsers.filter(u => u.id !== sock.id);
     if (sock.roomId) {
-      io.to(sock.roomId).emit('partnerLeft', '상대방이 떠났습니다.');
+      sock.to(sock.roomId).emit('partnerLeft', '상대방이 떠났습니다.');
       sock.leave(sock.roomId);
       sock.roomId = null;
     }
