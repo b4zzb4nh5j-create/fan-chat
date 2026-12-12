@@ -261,12 +261,22 @@
     }
 
     function startMatch() {
-      document.getElementById('setupScreen').classList.add('hidden');
-      document.getElementById('chatScreen').classList.remove('hidden');
-      document.getElementById('chatStatus').textContent = '매칭 연결 중...';
-      isMatched = true;
-      socket.emit('findMatch', { mode: selectedMode });
-    }
+  document.getElementById('setupScreen').classList.add('hidden');
+  document.getElementById('chatScreen').classList.remove('hidden');
+  document.getElementById('chatStatus').textContent = '매칭 연결 중...';
+  isMatched = false;
+
+  const memberEl = document.getElementById('memberSelect');
+  const albumEl = document.getElementById('albumSelect');
+  const selectedMember = memberEl ? memberEl.value : '';
+  const selectedAlbum = albumEl ? albumEl.value : '';
+
+  socket.emit('findMatch', {
+    mode: selectedMode,
+    member: selectedMember,
+    album: selectedAlbum
+  });
+}
 
     function sendMsg() {
       const input = document.getElementById('msgInput');
@@ -286,19 +296,26 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    function leaveChat() {
+    fu
+      nction leaveChat() {
       socket.emit('leaveChat');
       document.getElementById('chatScreen').classList.add('hidden');
       document.getElementById('setupScreen').classList.remove('hidden');
     }
 
     socket.on('receiveMessage', (text) => {
-      addMessage('partner', text);
-    });
+    addMessage('partner', text);
+  });
 
-    socket.on('systemMessage', (text) => {
-      addMessage('system', text);
-    });
+  socket.on('systemMessage', (text) => {
+    addMessage('system', text);
+  });
+
+  socket.on('matched', ({ matchInfo }) => {
+    isMatched = true;
+    document.getElementById('chatStatus').textContent = `매칭 완료! (${matchInfo})`;
+    addMessage('system', `${matchInfo} 매칭이 성사되었어요!`);
+  });
       function nextMatch() {
     isMatched = false;
     document.getElementById('messages').innerHTML = '';
