@@ -193,16 +193,26 @@
       width: auto;
       padding: 0 18px;
     }
+ .header-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+
+.header-actions button {
+  width: auto !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  border-radius: 8px;
+}
   </style>
 </head>
 <body>
   <div class="container">
    <div class="header">
         <span>🥨마이 랜덤채팅</span>
-        <div class="header-actions">
-          <button type="button" id="nextBtn" onclick="nextMatch()">NEXT</button>
-          <button type="button" id="leaveBtn" onclick="leaveChat()">나가기</button>
-        </div>
+        
       </div>
     <div id="quizScreen" class="screen">
       <h2>🔒 팬 인증 퀴즈</h2>
