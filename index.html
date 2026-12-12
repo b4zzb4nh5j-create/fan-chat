@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>팬덤 랜덤채팅</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Pretendard', sans-serif; }
+    body { margin: 0; background: #f3f0ff; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .container { width: 100%; max-width: 420px; height: 90vh; background: white; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); display: flex; flex-direction: column; overflow: hidden; }
+    .header { background: #7c5dfa; color: white; padding: 18px; text-align: center; font-weight: bold; font-size: 18px; }
+    .screen { padding: 24px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; overflow-y: auto; }
+    .hidden { display: none !important; }
+    h2 { margin: 0 0 8px; font-size: 20px; color: #333; text-align: center; }
+    p { margin: 0; font-size: 14px; color: #666; text-align: center; }
+    input, select, button { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #ddd; font-size: 15px; }
+    button { background: #7c5dfa; color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    button:hover { background: #6544e8; }
+    button.secondary { background: #ece8ff; color: #5b3cc4; }
+    .mode-card { border: 2px solid #ece8ff; border-radius: 14px; padding: 14px; cursor: pointer; }
+    .mode-card.active { border-color: #7c5dfa; background: #f8f6ff; }
+    
+    /* 채팅창 스타일 */
+    #chatScreen { padding: 0; justify-content: space-between; }
+    .chat-status { background: #f8f6ff; padding: 10px; text-align: center; font-size: 13px; color: #5b3cc4; border-bottom: 1px solid #eee; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 75%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; word-break: break-word; }
+    .msg.me { align-self: flex-end; background: #7c5dfa; color: white; border-bottom-right-radius: 4px; }
+    .msg.partner { align-self: flex-start; background: #f1f1f5; color: #222; border-bottom-left-radius: 4px; }
+    .msg.system { align-self: center; background: #fff3cd; color: #856404; font-size: 12px; max-width: 90%; text-align: center; }
+    .chat-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #eee; background: white; }
+    .chat-input input { flex: 1; padding: 12px; }
+    .chat-input button { width: auto; padding: 0 18px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">💜 팬덤 랜덤채팅</div>
+
+  <!-- 1. 퀴즈 입장 화면 -->
+  <div id="quizScreen" class="screen">
+    <h2>🔒 팬 인증 퀴즈</h2>
+    <p id="quizQuestion">여기에 퀴즈가 표시됩니다.</p>
+    <input type="text" id="quizAnswer" placeholder="정답을 입력하세요">
+    <button onclick="checkQuiz()">입장하기</button>
+    <p id="quizError" style="color: #e03131; font-size: 13px;"></p>
+  </div>
+
+  <!-- 2. 매칭 옵션 선택 화면 -->
+  <div id="setupScreen" class="screen hidden">
+    <h2>✨ 매칭 방식 선택</h2>
+    <p>원하는 채팅 방식을 골라주세요!</p>
+
+    <div class="mode-card active" onclick="selectMode('random', this)">
+      <strong>🎲 완전 랜덤 매칭</strong>
+      <p style="text-align:left; margin-top:4px;">모든 팬들과 무작위로 대화해요</p>
+    </div>
+
+    <div class="mode-card" onclick="selectMode('member', this)">
+      <strong>💖 최애 멤버로 만나기</strong>
+      <select id="memberSelect" style="margin-top:8px;" onclick="event.stopPropagation()"></select>
+    </div>
+
+    <div class="mode-card" onclick="selectMode('album', this)">
+      <strong>💿 최애 앨범으로 만나기</strong>
+      <select id="albumSelect" style="margin-top:8px;" onclick="event.stopPropagation()"></select>
+    </div>
+
+    <button onclick="startMatching()">채팅 상대 찾기</button>
+  </div>
+
+  <!-- 3. 채팅 화면 -->
+  <div id="chatScreen" class="screen hidden">
+    <div class="chat-status" id="chatStatus">상대방을 찾고 있습니다...</div>
+    <div class="messages" id="messages"></div>
+    <div class="chat-input">
+      <input type="text" id="msgInput" placeholder="메시지 입력 (개인정보 공유 금지)" onkeypress="if(event.key==='Enter') sendMsg()">
+      <button onclick="sendMsg()">전송</button>
+      <button class="secondary" onclick="leaveChat()">나가기</button>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  // ==========================================
+  // ⭐ 여기만 원하는 그룹 정보로 수정하세요! ⭐
+  // ==========================================
+  const QUIZ_QUESTION = "Q. 에스파의 정규 2집 타이틀곡 제목은?";
+  const QUIZ_ANSWERS = ["레모네이드", "LEMONADE"]; // 여러 개 인정 가능 (띄어쓰기 무시)
+
+  const MEMBERS = ["카리나", "지젤", "윈터", "닝닝", "올팬"];
+  const ALBUMS = [];
+  // ==========================================
+
+  const socket = io();
+  let selectedMode = 'random';
+  let isMatched = false;
+
+  // 초기 세팅
+  document.getElementById('quizQuestion').innerText = QUIZ_QUESTION;
+  const memberSelect = document.getElementById('memberSelect');
+  MEMBERS.forEach(m => memberSelect.innerHTML += `<option value="${m}">${m}</option>`);
+
+  const albumSelect = document.getElementById('albumSelect');
+  ALBUMS.forEach(a => albumSelect.innerHTML += `<option value="${a}">${a}</option>`);
+
+  function checkQuiz() {
+    const input = document.getElementById('quizAnswer').value.replace(/\s+/g, '').toLowerCase();
+    const isCorrect = QUIZ_ANSWERS.some(ans => ans.replace(/\s+/g, '').toLowerCase() === input);
+
+    if (isCorrect) {
+      document.getElementById('quizScreen').classList.add('hidden');
+      document.getElementById('setupScreen').classList.remove('hidden');
+    } else {
+      document.getElementById('quizError').innerText = "정답이 아닙니다! 다시 확인해 주세요.";
+    }
+  }
+
+  function selectMode(mode, el) {
+    selectedMode = mode;
+    document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function startMatching() {
+    const member = memberSelect.value;
+    const album = albumSelect.value;
+
+    document.getElementById('setupScreen').classList.add('hidden');
+    document.getElementById('chatScreen').classList.remove('hidden');
+    document.getElementById('messages').innerHTML = '';
+    isMatched = false;
+
+    socket.emit('findMatch', { mode: selectedMode, member, album });
+  }
+
+  socket.on('waiting', () => {
+    document.getElementById('chatStatus').innerText = "⏳ 같은 조건의 팬을 기다리는 중...";
+  });
+
+  socket.on('matched', ({ matchInfo }) => {
+    isMatched = true;
+    document.getElementById('chatStatus').innerText = `🎉 연결 완료! (${matchInfo})`;
+    addMessage('system', '상대방과 연결되었습니다! 예쁜 말로 대화해 주세요 💜');
+  });
+
+  socket.on('receiveMessage', (msg) => {
+    addMessage('partner', msg);
+  });
+
+  socket.on('systemWarning', (warning) => {
+    addMessage('system', warning);
+  });
+
+  socket.on('partnerLeft', () => {
+    isMatched = false;
+    document.getElementById('chatStatus').innerText = "❌ 상대방이 채팅을 나갔습니다.";
+    addMessage('system', '상대방이 대화를 종료했습니다. 나가기를 눌러 새 상대를 찾아보세요!');
+  });
+
+  function sendMsg() {
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!text || !isMatched) return;
+
+    socket.emit('sendMessage', text);
+    addMessage('me', text);
+    input.value = '';
+  }
+
+  function addMessage(type, text) {
+    const box = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = `msg ${type}`;
+    div.innerText = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function leaveChat() {
+    socket.emit('leaveChat');
+    document.getElementById('chatScreen').classList.add('hidden');
+    document.getElementById('setupScreen').classList.remove('hidden');
+  }
+</script>
+
+</body>
+</html>
