@@ -242,13 +242,14 @@
       <button onclick="startMatch()">매칭 시작</button>
  </div>
      <div id="chatScreen" class="screen hidden">
-    <div class="chat-top-bar">
-      <div class="chat-status" id="chatStatus">상대를 찾는 중...</div>
-      <div class="chat-actions">
-        <button type="button" id="nextBtn" onclick="nextMatch()">NEXT</button>
-        <button type="button" id="leaveBtn" onclick="leaveChat()">나가기</button>
-      </div>
+      <div id="chatScreen" class="screen hidden">
+    <div class="chat-status" id="chatStatus">상대를 찾는 중...</div>
+    <div class="messages" id="messages"></div>
+    <div class="chat-input">
+      <input type="text" id="msgInput" placeholder="메시지를 입력하세요">
+      <button onclick="sendMsg()">전송</button>
     </div>
+  </div>
     <div class="messages" id="messages"></div>
     <div class="chat-input">
       <input type="text" id="msgInput" placeholder="메시지를 입력하세요">
