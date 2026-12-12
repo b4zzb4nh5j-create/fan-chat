@@ -329,7 +329,15 @@
   });
 
   socket.on('matched', ({ matchInfo }) => {
-    socket.on('partnerLeft', (message) => {
+  isMatched = true;
+  const input = document.getElementById('msgInput');
+  if (input) {
+    input.disabled = false;
+    input.placeholder = '메시지를 입력하세요...';
+  }
+});
+
+socket.on('partnerLeft', (message) => {
   isMatched = false;
   addMessage('system', message || '상대방이 떠났습니다.');
   const input = document.getElementById('msgInput');
@@ -338,23 +346,5 @@
     input.placeholder = '상대방이 채팅방을 떠났습니다.';
   }
 });
-  const input = document.getElementById('msgInput');
-  if (input) {
-    input.disabled = true;
-    input.placeholder = '상대방이 채팅방을 떠났습니다.';
-  }
-});
-  });
-        socket.on('partnerLeft', (message) => {
-      isMatched = false;
-      addMessage('system', message || '상대방이 떠났습니다.');
-      const input = document.getElementById('messageInput');
-      const sendBtn = document.getElementById('sendBtn');
-      if (input) {
-        input.disabled = true;
-        input.placeholder = '상대방이 채팅방을 떠났습니다.';
-      }
-      if (sendBtn) sendBtn.disabled = true;
-    });
   
 </script>
