@@ -313,7 +313,44 @@
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
   }
+let typingTimer;
+const msgInputEl = document.getElementById('msgInput');
 
+msgInputEl.addEventListener('input', () => {
+  if (!isMatched) return;
+  socket.emit('typing');
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => {
+    socket.emit('stopTyping');
+  }, 1500);
+});
+
+function showTypingBubble() {
+  const box = document.getElementById('messages');
+  if (document.getElementById('typingBubble')) return;
+
+  const div = document.createElement('div');
+  div.id = 'typingBubble';
+  div.className = 'msg partner';
+  div.style.opacity = '0.7';
+  div.style.fontStyle = 'italic';
+  div.innerText = '상대방이 입력 중...';
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function hideTypingBubble() {
+  const bubble = document.getElementById('typingBubble');
+  if (bubble) bubble.remove();
+}
+
+socket.on('partnerTyping', () => {
+  showTypingBubble();
+});
+
+socket.on('partnerStopTyping', () => {
+  hideTypingBubble();
+});
   function leaveChat() {
   isMatched = false;
   socket.emit('leaveChat');
