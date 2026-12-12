@@ -201,8 +201,8 @@
 
     <div id="quizScreen" class="screen">
       <h2>🔒 팬 인증 퀴즈</h2>
-      <p id="quizQuestion">여기에 퀴즈가 표시됩니다.</p>
-      <input type="text" id="quizAnswer" placeholder="정답을 입력하세요">
+      <p id="에스파 정규 2집 타이틀곡 제목은?">여기에 퀴즈가 표시됩니다.</p>
+      <input type="text" id="quizAnswer" placeholder="레모네이드">
       <button onclick="checkQuiz()">입장하기</button>
       <p id="quizError" style="color: #e03131; font-size: 13px;"></p>
     </div>
@@ -212,6 +212,13 @@
       <p>원하는 채팅 방식을 골라주세요!</p>
       <div class="mode-card active" onclick="selectMode('random', this)">랜덤 매칭</div>
       <div class="mode-card" onclick="selectMode('member', this)">멤버별 매칭</div>
+      <select id="memberSelect">
+  <option value="">멤버를 선택하세요</option>
+  <option value="카리나">멤버1</option>
+  <option value="지젤">멤버2</option>
+  <option value="윈터">멤버3</option>
+  <option value="닝닝">멤버4</option>
+</select>
       <div class="mode-card" onclick="selectMode('album', this)">앨범별 매칭</div>
       <button onclick="startMatch()">매칭 시작</button>
     </div>
