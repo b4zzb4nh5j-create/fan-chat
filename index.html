@@ -299,6 +299,17 @@
     socket.on('systemMessage', (text) => {
       addMessage('system', text);
     });
-  </script>
+      function nextMatch() {
+    isMatched = false;
+    document.getElementById('messages').innerHTML = '';
+    document.getElementById('chatStatus').textContent = '다른 상대를 찾는 중...';
+    const memberSelect = document.getElementById('memberSelect');
+    const selectedMember = memberSelect ? memberSelect.value : '';
+    socket.emit('findMatch', {
+      mode: selectedMode,
+      member: selectedMember
+          });
+}
+    </script>
 </body>
 </html>
