@@ -9,8 +9,9 @@ const io = new Server(server);
 
 app.use(express.static(__dirname));
 
-// 대기열 관리
+// 대기열 및 방 상태 관리
 let waitingUsers = [];
+const rooms = new Map();
 
 // 개인정보 및 SNS 공유 차단 키워드
 const forbiddenPatterns = [
@@ -23,36 +24,88 @@ function containsPersonalInfo(text) {
   return forbiddenPatterns.some(pattern => pattern.test(cleanText));
 }
 
+function removeFromWaiting(socketId) {
+  waitingUsers = waitingUsers.filter(user => user.id !== socketId);
+}
+
+function handleDisconnect(socket) {
+  removeFromWaiting(socket.id);
+
+  const roomId = socket.roomId;
+  if (roomId && rooms.has(roomId)) {
+    const roomUsers = rooms.get(roomId);
+    rooms.delete(roomId);
+
+    roomUsers.forEach(userSocket => {
+      userSocket.roomId = null;
+      if (userSocket.id !== socket.id) {
+        userSocket.leave(roomId);
+        userSocket.emit('partnerDisconnected', {
+          message: '상대방이 대화를 종료했습니다.'
+        });
+      }
+    });
+  }
+
+  socket.leave(roomId || '');
+  socket.roomId = null;
+}
+
+function isSameCondition(a, b) {
+  const modeA = a.mode || 'random';
+  const modeB = b.mode || 'random';
+  if (modeA !== modeB) return false;
+
+  if (modeA === 'member') {
+    return (a.member || '') === (b.member || '');
+  }
+  if (modeA === 'album') {
+    return (a.album || '') === (b.album || '');
+  }
+  return true;
+}
+
 io.on('connection', (socket) => {
   // 매칭 시작
-  socket.on('findMatch', ({ mode, member, album }) => {
-    // 기존 대기열에서 제거
-    waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
+  socket.on('findMatch', ({ mode = 'random', member = '', album = '' } = {}) => {
+    handleDisconnect(socket);
 
-    // 조건에 맞는 상대 찾기
-    const partnerIndex = waitingUsers.findIndex(user => {
-      if (user.mode !== mode) return false;
-      if (mode === 'member') return user.member === member;
-      if (mode === 'album') return user.album === album;
-      return true; // 'random' 모드
-    });
+    const requestInfo = {
+      id: socket.id,
+      socket,
+      mode,
+      member,
+      album
+    };
+
+    const partnerIndex = waitingUsers.findIndex(user =>
+      user.id !== socket.id &&
+      user.socket.connected &&
+      isSameCondition(user, requestInfo)
+    );
 
     if (partnerIndex !== -1) {
-      const partner = waitingUsers.splice(partnerIndex, 1)[0];
-      const roomId = `room_${socket.id}_${partner.id}`;
-
-      socket.join(roomId);
-      partner.socket.join(roomId);
+      const [partner] = waitingUsers.splice(partnerIndex, 1);
+      const roomId = `room_${socket.id}_${partner.id}_${Date.now()}`;
 
       socket.roomId = roomId;
       partner.socket.roomId = roomId;
 
-      const matchInfo = mode === 'member' ? `최애 멤버 [${member}]` :
-                        mode === 'album' ? `최애 앨범 [${album}]` : '완전 랜덤';
+      socket.join(roomId);
+      partner.socket.join(roomId);
+
+      rooms.set(roomId, [partner.socket, socket]);
+
+      const matchInfo = {
+        roomId,
+        mode,
+        member,
+        album
+      };
 
       io.to(roomId).emit('matched', { matchInfo });
     } else {
-      waitingUsers.push({ id: socket.id, socket, mode, member, album });
+      waitingUsers.push(requestInfo);
       socket.emit('waiting');
     }
   });
@@ -68,32 +121,57 @@ io.on('connection', (socket) => {
 
     socket.to(socket.roomId).emit('receiveMessage', msg);
   });
-socket.on('typing', () => {
-  if (!socket.roomId) return;
-  socket.to(socket.roomId).emit('partnerTyping');
-});
 
-socket.on('stopTyping', () => {
-  if (!socket.roomId) return;
-  socket.to(socket.roomId).emit('partnerStopTyping');
-});
+  socket.on('typing', () => {
+    if (!socket.roomId) return;
+    socket.to(socket.roomId).emit('partnerTyping');
+  });
+
+  socket.on('stopTyping', () => {
+    if (!socket.roomId) return;
+    socket.to(socket.roomId).emit('partnerStopTyping');
+  });
+
+  // 다음 상대 매칭
+  socket.on('nextMatch', (payload = {}) => {
+    handleDisconnect(socket);
+    const mode = payload.mode || 'random';
+    const member = payload.member || '';
+    const album = payload.album || '';
+
+    const requestInfo = { id: socket.id, socket, mode, member, album };
+    const partnerIndex = waitingUsers.findIndex(user =>
+      user.id !== socket.id &&
+      user.socket.connected &&
+      isSameCondition(user, requestInfo)
+    );
+
+    if (partnerIndex !== -1) {
+      const [partner] = waitingUsers.splice(partnerIndex, 1);
+      const roomId = `room_${socket.id}_${partner.id}_${Date.now()}`;
+      socket.roomId = roomId;
+      partner.socket.roomId = roomId;
+      socket.join(roomId);
+      partner.socket.join(roomId);
+      rooms.set(roomId, [partner.socket, socket]);
+      io.to(roomId).emit('matched', {
+        matchInfo: { roomId, mode, member, album }
+      });
+    } else {
+      waitingUsers.push(requestInfo);
+      socket.emit('waiting');
+    }
+  });
+
   // 채팅 나가기
   socket.on('leaveChat', () => {
     handleDisconnect(socket);
+    socket.emit('leftChat');
   });
 
   socket.on('disconnect', () => {
     handleDisconnect(socket);
   });
-
-  function handleDisconnect(sock) {
-    waitingUsers = waitingUsers.filter(u => u.id !== sock.id);
-    if (sock.roomId) {
-      sock.to(sock.roomId).emit('partnerLeft', '상대방이 떠났습니다.');
-      sock.leave(sock.roomId);
-      sock.roomId = null;
-    }
-  }
 });
 
 const PORT = process.env.PORT || 3000;
