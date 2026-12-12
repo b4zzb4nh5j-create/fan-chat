@@ -68,7 +68,15 @@ io.on('connection', (socket) => {
 
     socket.to(socket.roomId).emit('receiveMessage', msg);
   });
+socket.on('typing', () => {
+  if (!socket.roomId) return;
+  socket.to(socket.roomId).emit('partnerTyping');
+});
 
+socket.on('stopTyping', () => {
+  if (!socket.roomId) return;
+  socket.to(socket.roomId).emit('partnerStopTyping');
+});
   // 채팅 나가기
   socket.on('leaveChat', () => {
     handleDisconnect(socket);
