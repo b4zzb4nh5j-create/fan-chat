@@ -234,76 +234,91 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script>
-    const socket = io();
-    let selectedMode = 'random';
-    let isMatched = false;
+<script>
+  const socket = io();
+  let selectedMode = 'random';
+  let isMatched = false;
 
-    function checkQuiz() {
-        const answer = document.getElementById('quizAnswer').value.trim().toLowerCase();
-  if (!answer) {
-    document.getElementById('quizError').textContent = '정답을 입력해주세요.';
-    return;
+  function checkQuiz() {
+    const answer = document.getElementById('quizAnswer').value.trim().toLowerCase();
+    if (!answer) {
+      document.getElementById('quizError').textContent = '정답을 입력해주세요.';
+      return;
+    }
+    if (answer !== '레모네이드' && answer !== 'lemonade') {
+      document.getElementById('quizError').textContent = '정답이 아니에요. 다시 확인해 주세요!';
+      return;
+    }
+    document.getElementById('quizError').textContent = '';
+    document.getElementById('quizScreen').classList.add('hidden');
+    document.getElementById('setupScreen').classList.remove('hidden');
   }
-  if (answer !== '레모네이드' && answer !== 'lemonade') {
-    document.getElementById('quizError').textContent = '정답이 아니에요. 다시 확인해 주세요!';
-    return;
+
+  function selectMode(mode, el) {
+    selectedMode = mode;
+    document.querySelectorAll('.mode-card').forEach(card => card.classList.remove('active'));
+    el.classList.add('active');
   }
-      document.getElementById('quizError').textContent = '';
-      document.getElementById('quizScreen').classList.add('hidden');
-      document.getElementById('setupScreen').classList.remove('hidden');
-    }
 
-    function selectMode(mode, el) {
-      selectedMode = mode;
-      document.querySelectorAll('.mode-card').forEach(card => card.classList.remove('active'));
-      el.classList.add('active');
-    }
+  function startMatch() {
+    document.getElementById('setupScreen').classList.add('hidden');
+    document.getElementById('chatScreen').classList.remove('hidden');
+    document.getElementById('chatStatus').textContent = '매칭 연결 중...';
+    isMatched = false;
 
-    function startMatch() {
-  document.getElementById('setupScreen').classList.add('hidden');
-  document.getElementById('chatScreen').classList.remove('hidden');
-  document.getElementById('chatStatus').textContent = '매칭 연결 중...';
-  isMatched = false;
+    const memberEl = document.getElementById('memberSelect');
+    const albumEl = document.getElementById('albumSelect');
+    const selectedMember = memberEl ? memberEl.value : '';
+    const selectedAlbum = albumEl ? albumEl.value : '';
 
-  const memberEl = document.getElementById('memberSelect');
-  const albumEl = document.getElementById('albumSelect');
-  const selectedMember = memberEl ? memberEl.value : '';
-  const selectedAlbum = albumEl ? albumEl.value : '';
+    socket.emit('findMatch', {
+      mode: selectedMode,
+      member: selectedMember,
+      album: selectedAlbum
+    });
+  }
 
-  socket.emit('findMatch', {
-    mode: selectedMode,
-    member: selectedMember,
-    album: selectedAlbum
-  });
-}
+  function sendMsg() {
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!text || !isMatched) return;
+    socket.emit('sendMessage', text);
+    addMessage('me', text);
+    input.value = '';
+  }
 
-    function sendMsg() {
-      const input = document.getElementById('msgInput');
-      const text = input.value.trim();
-      if (!text || !isMatched) return;
-      socket.emit('sendMessage', text);
-      addMessage('me', text);
-      input.value = '';
-    }
+  function addMessage(type, text) {
+    const box = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = `msg ${type}`;
+    div.innerText = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
 
-    function addMessage(type, text) {
-      const box = document.getElementById('messages');
-      const div = document.createElement('div');
-      div.className = `msg ${type}`;
-      div.innerText = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
+  function leaveChat() {
+    socket.emit('leaveChat');
+    document.getElementById('chatScreen').classList.add('hidden');
+    document.getElementById('setupScreen').classList.remove('hidden');
+  }
 
-    fu
-      nction leaveChat() {
-      socket.emit('leaveChat');
-      document.getElementById('chatScreen').classList.add('hidden');
-      document.getElementById('setupScreen').classList.remove('hidden');
-    }
+  function nextMatch() {
+    isMatched = false;
+    document.getElementById('messages').innerHTML = '';
+    document.getElementById('chatStatus').textContent = '다른 상대를 찾는 중...';
+    const memberSelect = document.getElementById('memberSelect');
+    const albumSelect = document.getElementById('albumSelect');
+    const selectedMember = memberSelect ? memberSelect.value : '';
+    const selectedAlbum = albumSelect ? albumSelect.value : '';
 
-    socket.on('receiveMessage', (text) => {
+    socket.emit('findMatch', {
+      mode: selectedMode,
+      member: selectedMember,
+      album: selectedAlbum
+    });
+  }
+
+  socket.on('receiveMessage', (text) => {
     addMessage('partner', text);
   });
 
@@ -313,20 +328,7 @@
 
   socket.on('matched', ({ matchInfo }) => {
     isMatched = true;
-    document.getElementById('chatStatus').textContent = `매칭 완료! (${matchInfo})`;
-    addMessage('system', `${matchInfo} 매칭이 성사되었어요!`);
+    document.getElementById('chatStatus').textContent = '매칭 완료! (' + matchInfo + ')';
+    addMessage('system', matchInfo + ' 매칭이 성사되었어요!');
   });
-      function nextMatch() {
-    isMatched = false;
-    document.getElementById('messages').innerHTML = '';
-    document.getElementById('chatStatus').textContent = '다른 상대를 찾는 중...';
-    const memberSelect = document.getElementById('memberSelect');
-    const selectedMember = memberSelect ? memberSelect.value : '';
-    socket.emit('findMatch', {
-      mode: selectedMode,
-      member: selectedMember
-          });
-}
-    </script>
-</body>
-</html>
+</script>
