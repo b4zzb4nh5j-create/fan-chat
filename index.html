@@ -251,6 +251,7 @@
   </div>
     <script src="/socket.io/socket.io.js"></script>
   <script>
+    function checkQuiz() {
     const answer = document.getElementById('quizAnswer').value.trim().toLowerCase();
   if (!answer) {
     document.getElementById('quizError').textContent = '정답을 입력해주세요.';
